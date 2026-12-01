@@ -166,7 +166,7 @@ public final class HubServer implements AutoCloseable {
     }
 
     private void creerDefi(Joueur expediteur, String pseudoEncode, String jeu) {
-        if (!"chess".equals(jeu) && !"checkers".equals(jeu)) {
+        if (!"chess".equals(jeu) && !"checkers".equals(jeu) && !"doom".equals(jeu)) {
             erreur(expediteur, "Le jeu pas disponible.");
             return;
         }

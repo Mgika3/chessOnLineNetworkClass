@@ -12,7 +12,7 @@ import java.io.IOException;
  */
 
 public class Serveur {
-    private static final int PORT = 4444;
+    private static final int PORT = 4444; // port de base
 
     public static void main(String[] args) {
         final int port;
@@ -28,7 +28,7 @@ public class Serveur {
         try {
             // HubServer prend en charge les connexions apres validation de ce port.
             new HubServer(port).demarrer(); // Construit puis lance le serveur sans garder de référence locale.
-        } catch (IOException exception) {
+        } catch (IOException exception) { // probleme quelconque    
             System.err.println("Impossible de démarrer le serveur de salon : " + exception.getMessage());
         }
     }

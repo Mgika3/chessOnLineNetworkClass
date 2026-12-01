@@ -1,13 +1,9 @@
 import reseau.GameConnection;
 import reseau.LobbyConnection;
+import doom.GamePanelDuel;
 import javax.swing.*;
 import javax.swing.border.Border;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.GridLayout;
+import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -23,6 +19,9 @@ public final class Hub extends JFrame {
     private static final Color SECONDAIRE = new Color(157, 172, 190);
     private static final Color ACCENT = new Color(90, 211, 166);
     private static final Color BORDURE = new Color(53, 68, 88);
+
+    // Composants Swing de l'interface. Ils sont definis en tant que champs
+    // pour pouvoir etre modifies par les ecouteurs de boutons et les rappels reseau.
     private final JTextField pseudo = new JTextField("Joueur");
     private final JTextField adresseServeur = new JTextField("localhost");
     private final JTextField portServeur = new JTextField("4444");
@@ -34,19 +33,21 @@ public final class Hub extends JFrame {
     private final JList<JoueurEnLigne> listeJoueurs = new JList<>(modeleJoueurs);
     private final JRadioButton dames = new JRadioButton("Dames");
     private final JRadioButton echecs = new JRadioButton("Échecs");
+    private final JRadioButton doom = new JRadioButton("Doom");
     private final JRadioButton classique = new JRadioButton("Classique");
     private final JRadioButton noel = new JRadioButton("Noël");
+
     private LobbyConnection salon;
     private String adresseConnectee;
     private int portConnecte;
     private Hub(String adresse, int port) {
-        super("Le Salon | Jeux de plateau");
+        super("Le Salon | Jeux multijoueurs");
         // Les arguments recus par Hub deviennent les valeurs initiales des champs
         // tout en laissant l'utilisateur modifier l'adresse ou le port avant connexion.
         adresseServeur.setText(adresse);
-        portServeur.setText(Integer.toString(port));
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(1200, 900));
+        portServeur.setText(Integer.toString(port)); // Le port est un entier mais le champ texte n'accepte que des chaines.
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // permet de pouvoir fermé la fenetre
+        setMinimumSize(new Dimension(1200, 900)); // taille minimum de la fenetre
         setContentPane(creerInterface());
         pack();
         setSize(1100, 740);
@@ -56,7 +57,7 @@ public final class Hub extends JFrame {
             @Override
             public void windowClosing(WindowEvent event) {
                 // La fermeture de la fenetre principale doit aussi fermer la socket.
-                // Sinon, le serveur garderait un joueur deconnecte jusqu'au timeout.
+                // Sinon, le serveur garderait un joueur connecte jusqu'au timeout.
                 if (salon != null) {
                     salon.close();
                 }
@@ -69,8 +70,8 @@ public final class Hub extends JFrame {
         JPanel racine = new JPanel(new BorderLayout(0, 20));
         racine.setBackground(FOND);
         racine.setBorder(BorderFactory.createEmptyBorder(28, 34, 24, 34));
-        racine.add(creerEntete(), BorderLayout.NORTH);
-        racine.add(creerCorps(), BorderLayout.CENTER);
+        racine.add(creerEntete(), BorderLayout.NORTH); // Le titre et l'etat de connexion sont fixes en haut de la fenetre.
+        racine.add(creerCorps(), BorderLayout.CENTER); // Le corps contient les champs de connexion, la liste des joueurs et les reglages.
         JLabel pied = new JLabel("Un salon partagé. Des duels séparés. Votre apparence reste la vôtre.");
         pied.setForeground(SECONDAIRE);
         pied.setFont(police(Font.PLAIN, 12));
@@ -83,7 +84,7 @@ public final class Hub extends JFrame {
         JPanel titres = new JPanel();
         titres.setOpaque(false);
         titres.setLayout(new BoxLayout(titres, BoxLayout.Y_AXIS));
-        JLabel surtitre = new JLabel("JEUX DE PLATEAU  /  SALON MULTIJOUEUR");
+        JLabel surtitre = new JLabel("JEUX MULTIJOUEURS  /  SALON EN LIGNE");
         surtitre.setForeground(ACCENT);
         surtitre.setFont(police(Font.BOLD, 11));
         JLabel titre = new JLabel("Le Salon");
@@ -180,11 +181,13 @@ public final class Hub extends JFrame {
         ButtonGroup groupeJeux = new ButtonGroup();
         groupeJeux.add(dames);
         groupeJeux.add(echecs);
+        groupeJeux.add(doom);
         dames.setSelected(true);
-        JPanel jeux = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel jeux = new JPanel(new GridLayout(1, 3, 10, 0));
         jeux.setOpaque(false);
         jeux.add(creerOption(dames, "10 × 10", "Captures en chaîne"));
         jeux.add(creerOption(echecs, "8 × 8", "Stratégie classique"));
+        jeux.add(creerOption(doom, "Duel 3D", "Explorez et affrontez-vous"));
         choixJeu.add(jeux, BorderLayout.CENTER);
         reglage.add(choixJeu);
         reglage.add(Box.createVerticalStrut(14));
@@ -513,7 +516,20 @@ public final class Hub extends JFrame {
             throw new IOException("Invitation incomplète.");
         }
         String invitant = LobbyConnection.decoder(champs[2]);
-        String nomJeu = "chess".equals(champs[3]) ? "échecs" : "dames";
+        String nomJeu;
+        switch (champs[3]) {
+            case "chess":
+                nomJeu = "échecs";
+                break;
+            case "checkers":
+                nomJeu = "dames";
+                break;
+            case "doom":
+                nomJeu = "Doom";
+                break;
+            default:
+                throw new IOException("Le serveur a envoyé un jeu inconnu.");
+        }
         int reponse = JOptionPane.showConfirmDialog(this,
                 invitant + " vous propose un duel de " + nomJeu + ".\n"
                         + "Accepter démarre la partie dans une fenêtre séparée.",
@@ -529,7 +545,7 @@ public final class Hub extends JFrame {
         boolean joueurBlanc = "WHITE".equals(champs[3]); // Traduit le role textuel du protocole en booléen exploite par le moteur.
         String adversaire = LobbyConnection.decoder(champs[4]);
         if ((!joueurBlanc && !"BLACK".equals(champs[3]))
-                || (!"chess".equals(jeu) && !"checkers".equals(jeu))) {
+                || (!"chess".equals(jeu) && !"checkers".equals(jeu) && !"doom".equals(jeu))) {
             throw new IOException("Le serveur a envoyé des paramètres de partie invalides.");
         }
         boolean skinLocal = noel.isSelected();
@@ -565,14 +581,14 @@ public final class Hub extends JFrame {
             afficherErreur("Sélectionnez un joueur disponible.");
             return;
         }
-        String jeu = echecs.isSelected() ? "chess" : "checkers";
+        String jeu = jeuSelectionne();
         // L'encodage transporte le pseudo comme un champ unique sans le separateur "|".
         envoyerCommande("CHALLENGE|" + LobbyConnection.encoder(cible.pseudo) + "|" + jeu);
     }
     private void lancerPartieLocale() {
         // Cette partie utilise les moteurs locaux : aucune socket ni aucun serveur de partie.
         boolean modeNoel = noel.isSelected();
-        String jeu = echecs.isSelected() ? "chess" : "checkers";
+        String jeu = jeuSelectionne();
         setVisible(false);
         ouvrirJeu(jeu, modeNoel, null, true);
     }
@@ -585,9 +601,43 @@ public final class Hub extends JFrame {
         };
         if ("chess".equals(jeu)) {
             new jeuEchec.Main(modeNoel, retourAuHub, connexion, joueurBlanc);
-        } else {
+        } else if ("checkers".equals(jeu)) {
             new jeuDeDame.Main(modeNoel, retourAuHub, connexion, joueurBlanc);
+        } else if ("doom".equals(jeu)) {
+            ouvrirDoom(modeNoel, connexion, retourAuHub);
+        } else {
+            throw new IllegalArgumentException("Jeu inconnu : " + jeu);
         }
+    }
+    private String jeuSelectionne() {
+        if (doom.isSelected()) {
+            return "doom";
+        }
+        return echecs.isSelected() ? "chess" : "checkers";
+    }
+    private void ouvrirDoom(boolean modeNoel, GameConnection connexion, Runnable retourAuHub) {
+        // Doom utilise le meme canal relayé que les autres jeux, puis rend la main au salon a sa fermeture.
+        String titre = connexion == null ? "Doom (partie locale)"
+                : connexion.estHote() ? "Doom - joueur 1" : "Doom - joueur 2";
+        JFrame fenetre = new JFrame(titre);
+        GamePanelDuel jeu = new GamePanelDuel(modeNoel, connexion);
+        fenetre.setContentPane(jeu);
+        fenetre.pack();
+        fenetre.setMinimumSize(new Dimension(760, 520));
+        fenetre.setLocationRelativeTo(this);
+        fenetre.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        fenetre.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                jeu.stopGame();
+                if (connexion != null) {
+                    connexion.close();
+                }
+                retourAuHub.run();
+            }
+        });
+        fenetre.setVisible(true);
+        jeu.requestFocusInWindow();
     }
     private void envoyerCommande(String commande) {
         if (salon == null) {

@@ -40,7 +40,7 @@ public final class GameConnection implements AutoCloseable {
     }
 
     public static GameConnection host(int port, String game, boolean modeNoel) throws IOException {
-        if (!"chess".equals(game) && !"checkers".equals(game)) { // Validation du nom de jeu avant toute ouverture réseau.
+        if (!jeuPrisEnCharge(game)) { // Validation du nom de jeu avant toute ouverture réseau.
             throw new IllegalArgumentException("Jeu inconnu : " + game);
         }
         try (ServerSocket server = new ServerSocket(port)) {
@@ -71,7 +71,7 @@ public final class GameConnection implements AutoCloseable {
             String ligne = input.readLine();
             String[] configuration = ligne == null ? new String[0] : ligne.split("\\|", -1);
             if (configuration.length != 3 || !"START".equals(configuration[0])
-                    || (!"chess".equals(configuration[1]) && !"checkers".equals(configuration[1]))
+                    || !jeuPrisEnCharge(configuration[1])
                     || (!"true".equals(configuration[2]) && !"false".equals(configuration[2]))) {
                 throw new IOException("Le serveur a envoyé une configuration de partie invalide.");
             }
@@ -84,6 +84,9 @@ public final class GameConnection implements AutoCloseable {
     }
 
     public static GameConnection joinHub(String address, int port, String token, String game, boolean modeNoel, boolean joueurBlanc) throws IOException {
+        if (!jeuPrisEnCharge(game)) {
+            throw new IllegalArgumentException("Jeu inconnu : " + game);
+        }
         Socket socket = new Socket();
         try {
             socket.connect(new InetSocketAddress(address, port), 5000);
@@ -159,6 +162,10 @@ public final class GameConnection implements AutoCloseable {
 
     public boolean isModeNoel() {
         return modeNoel;
+    }
+
+    private static boolean jeuPrisEnCharge(String game) {
+        return "chess".equals(game) || "checkers".equals(game) || "doom".equals(game);
     }
 
     @Override
